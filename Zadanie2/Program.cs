@@ -253,11 +253,3 @@ static bool SprawdzBestiariusz(string[] nazwyPotworow,
         && nazwyPotworow.Length == minObrazeniaPotworow.Length
         && nazwyPotworow.Length == maxObrazeniaPotworow.Length;
 }
-
-
-//spojnosc tablic, 
-// zadanie 1 - wczytaj liczbe, 
-// czy skoro dodaje sie do plecaka przedmiot to powinno sie losowac kolejnego
-//czy testy napisać?
-//„Czy metoda WygenerujMape() powinna losowo rozmieszczać elementy lochu przy 
-// każdym uruchomieniu programu, czy dopuszczalny jest z góry zdefiniowany układ mapy?”

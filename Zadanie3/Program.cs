@@ -14,22 +14,24 @@
 
     static void Main()
     {
+        Graj();
+    }
+
+    static void Graj()
+    {
         int zdrowieGracza = maxZdrowieGracza;
         int bonusAtaku = 0;
-
         int pokonani = 0;
         int poziom = 1;
         int xp = 0;
 
         bool gameOver = false;
-        bool ucieczka;
-        string[] nazwyPotworow = { "Goblin", "Szkielet", "Ork", "Troll" };
 
-        int[] hpPotworow = { 50, 60, 80, 100 };
-
-        int[] minObrazeniaPotworow = { 25, 10, 15, 20 };
-
-        int[] maxObrazeniaPotworow = { 40, 20, 25, 30 };
+        PrzygotujBestiariusz(
+            out string[] nazwyPotworow,
+            out int[] hpPotworow,
+            out int[] minObrazeniaPotworow,
+            out int[] maxObrazeniaPotworow);
 
         if (!SprawdzBestiariusz(nazwyPotworow, hpPotworow,
             minObrazeniaPotworow, maxObrazeniaPotworow))
@@ -38,15 +40,7 @@
             return;
         }
 
-        string[] plecak = new string[5]
-        {
-            "Mikstura zdrowia",
-            "Osełka",
-            "Mikstura zdrowia",
-            "",
-            ""
-        };
-
+        string[] plecak = PrzygotujPlecak();
         string[] mozliweLupy = { "Mikstura zdrowia", "Osełka" };
 
         Random random = new Random();
@@ -55,7 +49,6 @@
 
         int wierszGracza = 1;
         int kolumnaGracza = 1;
-
         int liczbaPotworow = PoliczPola(mapa, 'P');
 
         Console.WriteLine("=== WYPRAWA DO LOCHU ===");
@@ -66,72 +59,174 @@
 
             char kierunek = WybierzKierunek();
 
-            int poprzedniWiersz = wierszGracza;
-            int poprzedniaKolumna = kolumnaGracza;
-
-            bool udanyRuch = SprobujPrzesunacGracza(mapa,
+            gameOver = ObsluzRuch(mapa, kierunek,
                 ref wierszGracza, ref kolumnaGracza,
-                kierunek, out char napotkanePole);
-
-            if (!udanyRuch)
-            {
-                if (napotkanePole == 'W')
-                {
-                    ObsluzWyjscie(mapa);
-                }
-                else
-                {
-                    Console.WriteLine("Ruch jest zablokowany!");
-                }
-
-                continue;
-            }
-
-            switch (napotkanePole)
-            {
-                case 'P':
-                    bool wygranaWalka = RozegrajWalke(
-                        nazwyPotworow, hpPotworow,
-                        minObrazeniaPotworow, maxObrazeniaPotworow,
-                        plecak, mozliweLupy,
-                        ref zdrowieGracza, ref bonusAtaku,
-                        out ucieczka, random);
-
-                    if (wygranaWalka)
-                    {
-                        ObsluzZwyciestwo(ref pokonani, ref xp,
-                            ref poziom, ref zdrowieGracza, liczbaPotworow);
-                    }
-                    else if (ucieczka)
-                    {
-                        CofnijGracza(mapa,
-                            ref wierszGracza, ref kolumnaGracza,
-                            poprzedniWiersz, poprzedniaKolumna,
-                            napotkanePole);
-
-                        Console.WriteLine("Gracz uciekł z walki!");
-                    }
-                    else
-                    {
-                        Console.WriteLine("GAME OVER! Bohater poległ w lochu!");
-                        gameOver = true;
-                    }
-
-                    break;
-
-                case 'S':
-                    OtworzSkrzynie(plecak, mozliweLupy,
-                        ref zdrowieGracza, random);
-
-                    break;
-
-                case 'W':
-                    gameOver = ObsluzWyjscie(mapa);
-
-                    break;
-            }
+                nazwyPotworow, hpPotworow,
+                minObrazeniaPotworow, maxObrazeniaPotworow,
+                plecak, mozliweLupy,
+                ref zdrowieGracza, ref bonusAtaku,
+                ref pokonani, ref xp, ref poziom,
+                liczbaPotworow, random);
         }
     }
+
+    static void PrzygotujBestiariusz(
+        out string[] nazwyPotworow,
+        out int[] hpPotworow,
+        out int[] minObrazeniaPotworow,
+        out int[] maxObrazeniaPotworow)
+    {
+        nazwyPotworow = new string[]
+        {
+            "Goblin", "Szkielet", "Ork", "Troll"
+        };
+
+        hpPotworow = new int[] { 50, 60, 80, 100 };
+
+        minObrazeniaPotworow = new int[] { 25, 10, 15, 20 };
+
+        maxObrazeniaPotworow = new int[] { 40, 20, 25, 30 };
+    }
+
+    static string[] PrzygotujPlecak()
+    {
+        return new string[5]
+        {
+            "Mikstura zdrowia",
+            "Osełka",
+            "Mikstura zdrowia",
+            "",
+            ""
+        };
+    }
+
+    static bool ObsluzRuch(
+        char[,] mapa, char kierunek,
+        ref int wierszGracza, ref int kolumnaGracza,
+        string[] nazwyPotworow, int[] hpPotworow,
+        int[] minObrazeniaPotworow,
+        int[] maxObrazeniaPotworow,
+        string[] plecak, string[] mozliweLupy,
+        ref int zdrowieGracza, ref int bonusAtaku,
+        ref int pokonani, ref int xp, ref int poziom,
+        int liczbaPotworow, Random random)
+    {
+        int poprzedniWiersz = wierszGracza;
+        int poprzedniaKolumna = kolumnaGracza;
+
+        bool udanyRuch = SprobujPrzesunacGracza(
+            mapa, ref wierszGracza, ref kolumnaGracza,
+            kierunek, out char napotkanePole);
+
+        if (!udanyRuch)
+        {
+            ObsluzZablokowanyRuch(mapa, napotkanePole);
+            return false;
+        }
+
+        return ObsluzNapotkanePole(
+            mapa, napotkanePole,
+            ref wierszGracza, ref kolumnaGracza,
+            poprzedniWiersz, poprzedniaKolumna,
+            nazwyPotworow, hpPotworow,
+            minObrazeniaPotworow, maxObrazeniaPotworow,
+            plecak, mozliweLupy,
+            ref zdrowieGracza, ref bonusAtaku,
+            ref pokonani, ref xp, ref poziom,
+            liczbaPotworow, random);
+    }
+
+    static void ObsluzZablokowanyRuch(
+        char[,] mapa, char napotkanePole)
+    {
+        if (napotkanePole == 'W')
+        {
+            ObsluzWyjscie(mapa);
+        }
+        else
+        {
+            Console.WriteLine("Ruch jest zablokowany!");
+        }
+    }
+
+    static bool ObsluzNapotkanePole(
+        char[,] mapa, char napotkanePole,
+        ref int wierszGracza, ref int kolumnaGracza,
+        int poprzedniWiersz, int poprzedniaKolumna,
+        string[] nazwyPotworow, int[] hpPotworow,
+        int[] minObrazeniaPotworow,
+        int[] maxObrazeniaPotworow,
+        string[] plecak, string[] mozliweLupy,
+        ref int zdrowieGracza, ref int bonusAtaku,
+        ref int pokonani, ref int xp, ref int poziom,
+        int liczbaPotworow, Random random)
+    {
+        switch (napotkanePole)
+        {
+            case 'P':
+                bool wygranaWalka = RozegrajWalke(
+                    nazwyPotworow, hpPotworow,
+                    minObrazeniaPotworow, maxObrazeniaPotworow,
+                    plecak, mozliweLupy,
+                    ref zdrowieGracza, ref bonusAtaku,
+                    out bool ucieczka, random);
+
+                return ObsluzWynikWalki(
+                    wygranaWalka, ucieczka,
+                    mapa, ref wierszGracza, ref kolumnaGracza,
+                    poprzedniWiersz, poprzedniaKolumna,
+                    napotkanePole,
+                    ref pokonani, ref xp, ref poziom,
+                    ref zdrowieGracza, liczbaPotworow);
+
+            case 'S':
+                OtworzSkrzynie(plecak, mozliweLupy,
+                    ref zdrowieGracza, random);
+
+                return false;
+
+            case 'W':
+                return ObsluzWyjscie(mapa);
+
+            default:
+                return false;
+        }
+    }
+
+    static bool ObsluzWynikWalki(
+        bool wygranaWalka, bool ucieczka,
+        char[,] mapa,
+        ref int wierszGracza, ref int kolumnaGracza,
+        int poprzedniWiersz, int poprzedniaKolumna,
+        char napotkanePole,
+        ref int pokonani, ref int xp, ref int poziom,
+        ref int zdrowieGracza, int liczbaPotworow)
+    {
+        if (wygranaWalka)
+        {
+            ObsluzZwyciestwo(ref pokonani, ref xp,
+                ref poziom, ref zdrowieGracza, liczbaPotworow);
+
+            return false;
+        }
+
+        if (ucieczka)
+        {
+            CofnijGracza(mapa,
+                ref wierszGracza, ref kolumnaGracza,
+                poprzedniWiersz, poprzedniaKolumna,
+                napotkanePole);
+
+            Console.WriteLine("Gracz uciekł z walki!");
+
+            return false;
+        }
+
+        Console.WriteLine("GAME OVER! Bohater poległ w lochu!");
+
+        return true;
+    }
+
     static int WybierzAkcje()
     {
         int wybor;
@@ -158,10 +253,11 @@
         return wybor;
     }
 
-    static int WykonajAtak(int zdrowieCelu, int minAtak, int maxAtak,
-        string atakujacy, Random random)
+    static int WykonajAtak(int zdrowieCelu, int minAtak,
+        int maxAtak, string atakujacy, Random random)
     {
         int silaAtaku = random.Next(minAtak, maxAtak + 1);
+
         zdrowieCelu = Math.Max(0, zdrowieCelu - silaAtaku);
 
         Console.WriteLine($"{atakujacy} zadaje {silaAtaku} obrażeń.");
@@ -169,15 +265,18 @@
         return zdrowieCelu;
     }
 
-    static void WyswietlStanWalki(int zdrowieGracza, int zdrowiePotwora)
+    static void WyswietlStanWalki(
+        int zdrowieGracza, int zdrowiePotwora)
     {
         Console.WriteLine($"HP gracza: {zdrowieGracza}");
         Console.WriteLine($"HP potwora: {zdrowiePotwora}");
         Console.WriteLine("-------------------------");
     }
 
-    static bool SprawdzBestiariusz(string[] nazwyPotworow,
-        int[] hpPotworow, int[] minObrazeniaPotworow,
+    static bool SprawdzBestiariusz(
+        string[] nazwyPotworow,
+        int[] hpPotworow,
+        int[] minObrazeniaPotworow,
         int[] maxObrazeniaPotworow)
     {
         return nazwyPotworow.Length == hpPotworow.Length
@@ -216,8 +315,10 @@
         return false;
     }
 
-    static bool UzyjPrzedmiotu(string[] plecak, int indeks,
-        ref int hpGracza, ref int bonusAtaku, int maxHp = 100)
+    static bool UzyjPrzedmiotu(
+        string[] plecak, int indeks,
+        ref int hpGracza, ref int bonusAtaku,
+        int maxHp = 100)
     {
         if (indeks < 0 || indeks >= plecak.Length)
         {
@@ -254,13 +355,13 @@
     {
         char[,] mapa =
         {
-        { '#', '#', '#', '#', '#', '#' },
-        { '#', 'G', '.', 'P', '.', '#' },
-        { '#', '.', '#', '#', 'S', '#' },
-        { '#', 'S', '.', 'P', '.', '#' },
-        { '#', 'P', '.', '.', 'W', '#' },
-        { '#', '#', '#', '#', '#', '#' }
-    };
+            { '#', '#', '#', '#', '#', '#' },
+            { '#', 'G', '.', 'P', '.', '#' },
+            { '#', '.', '#', '#', 'S', '#' },
+            { '#', 'S', '.', 'P', '.', '#' },
+            { '#', 'P', '.', '.', 'W', '#' },
+            { '#', '#', '#', '#', '#', '#' }
+        };
 
         return mapa;
     }
@@ -296,7 +397,8 @@
         return licznik;
     }
 
-    static bool SprobujPrzesunacGracza(char[,] mapa,
+    static bool SprobujPrzesunacGracza(
+        char[,] mapa,
         ref int wierszGracza, ref int kolumnaGracza,
         char kierunek, out char napotkanePole)
     {
@@ -453,8 +555,9 @@
         return true;
     }
 
-    static void ObsluzZwyciestwo(ref int pokonani,
-        ref int xp, ref int poziom, ref int zdrowieGracza,
+    static void ObsluzZwyciestwo(
+        ref int pokonani, ref int xp,
+        ref int poziom, ref int zdrowieGracza,
         int liczbaPotworow)
     {
         pokonani++;
@@ -482,8 +585,9 @@
         Console.WriteLine("-------------------------");
     }
 
-    static void OtworzSkrzynie(string[] plecak,
-        string[] mozliweLupy, ref int zdrowieGracza, Random random)
+    static void OtworzSkrzynie(
+        string[] plecak, string[] mozliweLupy,
+        ref int zdrowieGracza, Random random)
     {
         Console.WriteLine("=== SKRZYNIA ZE SKARBAMI ===");
 
@@ -561,7 +665,8 @@
         }
     }
 
-    static bool ZnajdzPrzedmiot(string[] plecak, string nazwa, out int indeks)
+    static bool ZnajdzPrzedmiot(
+        string[] plecak, string nazwa, out int indeks)
     {
         for (int i = 0; i < plecak.Length; i++)
         {
@@ -576,7 +681,8 @@
         return false;
     }
 
-    static void CofnijGracza(char[,] mapa,
+    static void CofnijGracza(
+        char[,] mapa,
         ref int wierszGracza, ref int kolumnaGracza,
         int poprzedniWiersz, int poprzedniaKolumna,
         char napotkanePole)
@@ -589,7 +695,8 @@
         mapa[wierszGracza, kolumnaGracza] = 'G';
     }
 
-    static void WyswietlStanEksploracji(char[,] mapa, int zdrowieGracza)
+    static void WyswietlStanEksploracji(
+        char[,] mapa, int zdrowieGracza)
     {
         WyswietlMape(mapa);
 
