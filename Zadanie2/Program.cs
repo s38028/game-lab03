@@ -1,54 +1,97 @@
 ﻿
 const int maxZdrowieGracza = 100;
 int zdrowieGracza = maxZdrowieGracza;
-int zdrowiePotwora = 50;
 
 const int minAtakGracza = 10;
 const int maxAtakGracza = 20;
-const int minAtakPotwora = 25;
-const int maxAtakPotwora = 40;
+int bonusAtaku = 0;
 
-const int maxMikstur = 2;
 const int leczenieMikstury = 25;
+const int bonusOselki = 5;
 
-int wykorzystaneMikstury = 0;
 bool ucieczka = false;
+
+string[] nazwyPotworow = { "Goblin", "Szkielet", "Ork", "Troll" };
+
+int[] hpPotworow = { 50, 60, 80, 100 };
+
+int[] minObrazeniaPotworow = { 25, 10, 15, 20 };
+
+int[] maxObrazeniaPotworow = { 40, 20, 25, 30 };
+
+string[] plecak = new string[5]
+{
+    "Mikstura zdrowia",
+    "Osełka",
+    "Mikstura zdrowia",
+    "",
+    "",
+};
+string[] mozliweLupy = { "Mikstura zdrowia", "Osełka" };
 
 Random random = new Random();
 
-Console.WriteLine("=== WALKA Z GOBLINEM ===");
+if (!SprawdzBestiariusz(nazwyPotworow, hpPotworow,
+    minObrazeniaPotworow, maxObrazeniaPotworow))
+{
+    Console.WriteLine("Błąd: niespójne tablice bestiariusza.");
+    return;
+}
+
+int indeksPotwora = random.Next(0, nazwyPotworow.Length);
+string nazwaPotwora = nazwyPotworow[indeksPotwora];
+int zdrowiePotwora = hpPotworow[indeksPotwora];
+int minAtakPotwora = minObrazeniaPotworow[indeksPotwora];
+int maxAtakPotwora = maxObrazeniaPotworow[indeksPotwora];
+
+
+Console.WriteLine($"=== WALKA: {nazwaPotwora} ===");
 
 while (zdrowieGracza > 0 && zdrowiePotwora > 0 && !ucieczka)
 {
-    int wybor = WybierzAkcje(wykorzystaneMikstury);
-
+    int wybor = WybierzAkcje();
     if (wybor == 3)
     {
         ucieczka = true;
         break;
     }
+
     else if (wybor == 2)
     {
-        int poprzednieZdrowie = zdrowieGracza;
+        WyswietlPlecak(plecak);
 
-        zdrowieGracza = Math.Min(
-            maxZdrowieGracza, zdrowieGracza + leczenieMikstury);
+        Console.Write("Podaj nazwę przedmiotu: ");
+        string nazwa = Console.ReadLine() ?? "";
 
-        wykorzystaneMikstury++;
+        if (!ZnajdzPrzedmiot(plecak, nazwa, out int indeks))
+        {
+            Console.WriteLine("Nie znaleziono przedmiotu.");
+            continue;
+        }
 
-        Console.WriteLine($"Gracz wypił miksturę i odzyskał {zdrowieGracza - poprzednieZdrowie} HP.");
-        Console.WriteLine($"Zdrowie gracza: {zdrowieGracza}/{maxZdrowieGracza} HP.");
+        if (UzyjPrzedmiotu(plecak, indeks, ref zdrowieGracza,
+            ref bonusAtaku, maxZdrowieGracza))
+        {
+            Console.WriteLine("Przedmiot został użyty.");
+        }
+        else
+        {
+            Console.WriteLine("Nie można użyć przedmiotu.");
+            continue;
+        }
     }
     else
     {
         zdrowiePotwora = WykonajAtak(
-            zdrowiePotwora, minAtakGracza, maxAtakGracza, "Gracz", random);
+            zdrowiePotwora, minAtakGracza + bonusAtaku,
+            maxAtakGracza + bonusAtaku, "Gracz", random);
     }
 
     if (zdrowiePotwora > 0)
     {
         zdrowieGracza = WykonajAtak(
-            zdrowieGracza, minAtakPotwora, maxAtakPotwora, "Goblin", random);
+            zdrowieGracza, minAtakPotwora, maxAtakPotwora,
+            nazwaPotwora, random);
     }
 
     WyswietlStanWalki(zdrowieGracza, zdrowiePotwora);
@@ -60,14 +103,28 @@ if (ucieczka)
 }
 else if (zdrowiePotwora == 0)
 {
-    Console.WriteLine("ZWYCIĘSTWO! Pokonałeś goblina!");
+    Console.WriteLine($"ZWYCIĘSTWO! Pokonany potwór: {nazwaPotwora}!");
+
+    string lup = mozliweLupy[random.Next(0, mozliweLupy.Length)];
+
+    Console.WriteLine($"Zdobyty łup: {lup}");
+
+    if (DodajPrzedmiot(plecak, lup))
+    {
+        Console.WriteLine("Dodano przedmiot do plecaka.");
+    }
+    else
+    {
+        Console.WriteLine("Plecak jest pełny!");
+    }
+
+    WyswietlPlecak(plecak);
 }
 else
 {
     Console.WriteLine("PORAŻKA! GAME OVER!");
 }
-
-static int WybierzAkcje(int wykorzystaneMikstury)
+static int WybierzAkcje()
 {
     int wybor;
     bool poprawnyWybor;
@@ -76,7 +133,7 @@ static int WybierzAkcje(int wykorzystaneMikstury)
     {
         Console.WriteLine();
         Console.WriteLine("[1] Atak mieczem");
-        Console.WriteLine($"[2] Mikstura (+25 HP, pozostało: {maxMikstur - wykorzystaneMikstury})");
+        Console.WriteLine("[2] Otwórz plecak i użyj przedmiotu");
         Console.WriteLine("[3] Ucieczka");
         Console.Write("Wybierz akcję: ");
 
@@ -86,11 +143,6 @@ static int WybierzAkcje(int wykorzystaneMikstury)
         if (!poprawnyWybor)
         {
             Console.WriteLine("Nieprawidłowy wybór. Wybierz 1, 2 lub 3.");
-        }
-        else if (wybor == 2 && wykorzystaneMikstury >= maxMikstur)
-        {
-            Console.WriteLine("Nie masz już mikstur leczniczych!");
-            poprawnyWybor = false;
         }
 
     } while (!poprawnyWybor);
@@ -115,3 +167,97 @@ static void WyswietlStanWalki(int zdrowieGracza, int zdrowiePotwora)
     Console.WriteLine($"HP potwora: {zdrowiePotwora}");
     Console.WriteLine("-------------------------");
 }
+
+static void WyswietlPlecak(string[] plecak)
+{
+    Console.WriteLine("=== PLECAK ===");
+
+    for (int i = 0; i < plecak.Length; i++)
+    {
+        if (plecak[i] == "")
+        {
+            Console.WriteLine($"[{i + 1}] Puste miejsce");
+        }
+        else
+        {
+            Console.WriteLine($"[{i + 1}] {plecak[i]}");
+        }
+    }
+}
+
+static bool DodajPrzedmiot(string[] plecak, string przedmiot)
+{
+    for (int i = 0; i < plecak.Length; i++)
+    {
+        if (plecak[i] == "")
+        {
+            plecak[i] = przedmiot;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool ZnajdzPrzedmiot(string[] plecak, string nazwa, out int indeks)
+{
+    for (int i = 0; i < plecak.Length; i++)
+    {
+        if (plecak[i] != "" && plecak[i] == nazwa)
+        {
+            indeks = i;
+            return true;
+        }
+    }
+
+    indeks = -1;
+    return false;
+}
+
+static bool UzyjPrzedmiotu(string[] plecak, int indeks,
+    ref int hpGracza, ref int bonusAtaku, int maxHp = 100)
+{
+    if (indeks < 0 || indeks >= plecak.Length)
+    {
+        return false;
+    }
+
+    if (plecak[indeks] == "")
+    {
+        return false;
+    }
+
+    if (plecak[indeks] == "Mikstura zdrowia")
+    {
+        hpGracza = Math.Min(maxHp, hpGracza + leczenieMikstury);
+    }
+    else if (plecak[indeks] == "Osełka")
+    {
+        bonusAtaku += bonusOselki;
+    }
+    else
+    {
+        return false;
+    }
+
+    plecak[indeks] = "";
+
+    return true;
+}
+
+static bool SprawdzBestiariusz(string[] nazwyPotworow,
+    int[] hpPotworow, int[] minObrazeniaPotworow,
+    int[] maxObrazeniaPotworow)
+{
+    return nazwyPotworow.Length == hpPotworow.Length
+        && nazwyPotworow.Length == minObrazeniaPotworow.Length
+        && nazwyPotworow.Length == maxObrazeniaPotworow.Length;
+}
+
+
+//spojnosc tablic, 
+// zadanie 1 - wczytaj liczbe, 
+// czy skoro dodaje sie do plecaka przedmiot to powinno sie losowac kolejnego
+//czy testy napisać?
+//„Czy metoda WygenerujMape() powinna losowo rozmieszczać elementy lochu przy 
+// każdym uruchomieniu programu, czy dopuszczalny jest z góry zdefiniowany układ mapy?”
